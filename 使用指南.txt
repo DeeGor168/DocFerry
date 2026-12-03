@@ -1,0 +1,16 @@
+文渡 DocFerry —— 文档转 Markdown 工具
+
+安装 python 环境
+1.Powershell   winget install -e --id Python.Python.3.12
+2.版本检查   python --version
+3.切换工作目录  cd C:\CRMTools\Convert_MarkItDown_Tool
+4.安装依赖   .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+使用方式
+1.图形界面   双击 文渡.bat（免安装，使用本目录 .venv）
+  转换完成后双击列表行（或点“预览所选”）可在工具内预览排版后的 Markdown
+2.命令行     md_tool.bat "文件名.pdf"，或把文件拖到 md_tool.bat 上
+3.安装包     installer_output\文渡DocFerry_安装包_v1.2.0.exe（安装后开始菜单/桌面有入口，可卸载）
+
+重新打包
+packaging\build.ps1   （需 PyInstaller + Inno Setup 6，均已包含在 .venv / 本机）
