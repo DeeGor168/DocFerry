@@ -74,7 +74,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DocFerry-Setup-${{ steps.version.outputs.version }}
-          path: installer_output/DocFerry_Setup_*.exe
+          path: |
+            installer_output/DocFerry_Setup_*.exe
+            installer_output/SHA256SUMS.txt
           if-no-files-found: error
 
       - name: Upload portable artifact
