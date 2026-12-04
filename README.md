@@ -133,6 +133,12 @@ GUI 的文件选择器覆盖以下扩展名，实际能力取决于 markitdown 0
 
 ## 打包与安装
 
+云端打包：仓库已配置 GitHub Actions（`.github/workflows/build.yml`）。
+
+- 手动触发 `Build Windows Package`：在 Actions 页运行，产物为 `DocFerry-Setup-*` 与 `DocFerry-Portable-*` 两个 artifact
+- 推送 `v*` 标签（如 `v1.2.1`）：自动构建并创建 Release，上传 ASCII 命名的安装包与 `SHA256SUMS.txt`
+- 标签版本必须与 `packaging/installer.iss` 中的 `MyAppVersion` 一致，否则构建会失败并提示
+
 打包脚本：`packaging\build.ps1`，执行后会生成：
 
 | 产物 | 路径 |

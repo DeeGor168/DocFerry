@@ -1,0 +1,97 @@
+name: Build Windows Package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $issVersion = (Select-String -Path packaging/installer.iss -Pattern '#define MyAppVersion "([^"]+)"').Matches.Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+              if ($env:GITHUB_REF_NAME -ne "v$issVersion") {
+                  throw "Tag $env:GITHUB_REF_NAME does not match installer version $issVersion"
+              }
+              $version = $env:GITHUB_REF_NAME
+          } else {
+              $version = "dev-$($env:GITHUB_SHA.Substring(0, 7))"
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "installer=DocFerry_Setup_$version.exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build exe with PyInstaller
+        run: python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging/DocFerry.spec
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          & $iscc packaging/installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed" }
+
+      - name: Rename assets and checksums
+        shell: pwsh
+        run: |
+          $source = Get-ChildItem installer_output/*.exe | Select-Object -First 1
+          $target = "installer_output/${{ steps.version.outputs.installer }}"
+          Move-Item $source.FullName $target -Force
+          $hash = (Get-FileHash $target -Algorithm SHA256).Hash
+          "$hash  ${{ steps.version.outputs.installer }}" | Set-Content installer_output/SHA256SUMS.txt -Encoding ascii
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocFerry-Setup-${{ steps.version.outputs.version }}
+          path: installer_output/DocFerry_Setup_*.exe
+          if-no-files-found: error
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocFerry-Portable-${{ steps.version.outputs.version }}
+          path: dist/DocFerry
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.version }}" `
+            "installer_output/${{ steps.version.outputs.installer }}" `
+            "installer_output/SHA256SUMS.txt" `
+            --title "文渡 DocFerry ${{ steps.version.outputs.version }}" `
+            --generate-notes
